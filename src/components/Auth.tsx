@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
-import { generateUniqueId, sha256hex } from '../lib/uniqueId'
+import { generateUniqueId } from '../lib/uniqueId'
 import { recordActivity } from '../lib/activity'
 import { useToast } from './Toast'
 
@@ -9,7 +9,7 @@ type CredType = 'unique' | 'password'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function Auth({ notice, onSignedUp }: { notice?: string; onSignedUp?: (id: string) => void }) {
+export default function Auth({ notice, onSignedUp }: { notice?: string; onSignedUp?: (uniqueId: string, userId: string) => void }) {
   const [mode, setMode] = useState<Mode>('signin')
   const [step, setStep] = useState<'email' | 'credentials'>('email')
   const [email, setEmail] = useState('')
@@ -68,6 +68,7 @@ export default function Auth({ notice, onSignedUp }: { notice?: string; onSigned
         recordActivity(data.user?.id, true)
       }
     } catch (err) {
+      console.error('signIn failed', err)
       push(err instanceof Error ? err.message : 'Sign in failed', 'error')
     } finally {
       setBusy(false)
@@ -96,11 +97,13 @@ export default function Auth({ notice, onSignedUp }: { notice?: string; onSigned
         return
       }
 
-      // Generate a unique ID and store it (with hash + activity) in user_preferences.
-      const uid = await provisionUniqueId(data.user.id)
-      recordActivity(data.user.id, true)
-      onSignedUp?.(uid)
+      // Generate the Unique ID client-side only — nothing is written to the DB yet.
+      // It is persisted when the user clicks "Next" on the Your Unique ID screen.
+      const uid = generateUniqueId()
+      console.log('signup ok — pending unique_id', uid, 'for user', data.user.id)
+      onSignedUp?.(uid, data.user.id)
     } catch (err) {
+      console.error('signUp failed', err)
       push(err instanceof Error ? err.message : 'Sign up failed', 'error')
     } finally {
       setBusy(false)
@@ -215,23 +218,3 @@ export default function Auth({ notice, onSignedUp }: { notice?: string; onSigned
   )
 }
 
-// Generates LTP-XXXX-XXXX IDs until one is free, then stores id + sha256 hash + last_active_at.
-async function provisionUniqueId(userId: string): Promise<string> {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const uid = generateUniqueId()
-    const hash = await sha256hex(uid)
-    const { error } = await supabase.from('user_preferences').upsert(
-      {
-        user_id: userId,
-        unique_id: uid,
-        unique_id_hash: hash,
-        last_active_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' },
-    )
-    if (!error) return uid
-    if (error.code !== '23505') throw new Error(error.message)
-    // unique_id collision — retry with a fresh ID
-  }
-  throw new Error('Could not allocate a Unique ID — please try again')
-}

@@ -21,7 +21,7 @@ import { fmtDateTime } from './lib/utils'
 
 const VALID_TABS: TabId[] = ['tasks', 'goals', 'analyze', 'posts', 'debts', 'backup']
 
-function Shell({ session, onSessionExpired }: { session: Session; onSessionExpired: () => void }) {
+function Shell({ session, onSessionExpired, prefsKey }: { session: Session; onSessionExpired: () => void; prefsKey: number }) {
   const [active, setActive] = useState<TabId | 'reminders'>('reminders')
   const [enabled, setEnabled] = useState<TabId[]>([])
   const [uniqueId, setUniqueId] = useState<string | null>(null)
@@ -59,7 +59,7 @@ function Shell({ session, onSessionExpired }: { session: Session; onSessionExpir
         setEnabled(tabs.filter((t) => VALID_TABS.includes(t)))
         setUniqueId((data?.unique_id as string | null) || null)
       })
-  }, [session.user.id])
+  }, [session.user.id, prefsKey])
 
   const saveTabs = async (tabs: TabId[]) => {
     setEnabled(tabs)
@@ -108,7 +108,8 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const [authNotice, setAuthNotice] = useState<string | undefined>()
-  const [welcomeId, setWelcomeId] = useState<string | null>(null)
+  const [welcome, setWelcome] = useState<{ id: string; userId: string } | null>(null)
+  const [prefsKey, setPrefsKey] = useState(0)
   const handleSessionExpired = useCallback(() => {
     setAuthNotice("It's been over 10 days — please sign in again.")
   }, [])
@@ -152,17 +153,25 @@ export default function App() {
           <Shell
             session={session}
             onSessionExpired={handleSessionExpired}
+            prefsKey={prefsKey}
           />
         ) : (
           <Auth
             notice={authNotice}
-            onSignedUp={(id) => {
-              setWelcomeId(id)
+            onSignedUp={(id, userId) => {
+              setWelcome({ id, userId })
               setAuthNotice(undefined)
             }}
           />
         )}
-        {welcomeId && <WelcomeModal uniqueId={welcomeId} onClose={() => setWelcomeId(null)} />}
+        {welcome && (
+          <WelcomeModal
+            uniqueId={welcome.id}
+            userId={welcome.userId}
+            onSaved={() => setPrefsKey((k) => k + 1)}
+            onClose={() => setWelcome(null)}
+          />
+        )}
       </PwaProvider>
     </ToastProvider>
   )
