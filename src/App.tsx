@@ -3,6 +3,9 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import type { TabId } from './types'
 import { ToastProvider } from './components/Toast'
+import { PwaProvider } from './components/PwaProvider'
+import WelcomeModal from './components/WelcomeModal'
+import { clearActivity, isInactive, recordActivity } from './lib/activity'
 import Auth from './components/Auth'
 import Header from './components/Header'
 import TabBar from './components/TabBar'
@@ -18,21 +21,43 @@ import { fmtDateTime } from './lib/utils'
 
 const VALID_TABS: TabId[] = ['tasks', 'goals', 'analyze', 'posts', 'debts', 'backup']
 
-function Shell({ session }: { session: Session }) {
+function Shell({ session, onSessionExpired }: { session: Session; onSessionExpired: () => void }) {
   const [active, setActive] = useState<TabId | 'reminders'>('reminders')
   const [enabled, setEnabled] = useState<TabId[]>([])
+  const [uniqueId, setUniqueId] = useState<string | null>(null)
   const [manageOpen, setManageOpen] = useState(false)
   const [alert, setAlert] = useState<FiredAlert | null>(null)
+
+  // 10-day inactivity rule + throttled activity tracking.
+  useEffect(() => {
+    if (isInactive()) {
+      clearActivity()
+      supabase.auth.signOut()
+      onSessionExpired()
+      return
+    }
+    recordActivity(session.user.id, true)
+    const interval = setInterval(() => recordActivity(session.user.id), 60 * 1000)
+    const onInteract = () => recordActivity(session.user.id)
+    window.addEventListener('click', onInteract)
+    window.addEventListener('keydown', onInteract)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('click', onInteract)
+      window.removeEventListener('keydown', onInteract)
+    }
+  }, [session.user.id, onSessionExpired])
 
   useEffect(() => {
     supabase
       .from('user_preferences')
-      .select('enabled_tabs')
+      .select('enabled_tabs, unique_id')
       .eq('user_id', session.user.id)
       .maybeSingle()
       .then(({ data }) => {
         const tabs = (data?.enabled_tabs as TabId[] | null) || []
         setEnabled(tabs.filter((t) => VALID_TABS.includes(t)))
+        setUniqueId((data?.unique_id as string | null) || null)
       })
   }, [session.user.id])
 
@@ -61,7 +86,7 @@ function Shell({ session }: { session: Session }) {
           <button onClick={() => setAlert(null)} className="ml-auto text-warning/70 hover:text-warning text-sm px-2">Dismiss</button>
         </div>
       )}
-      <Header user={session.user} onSignOut={signOut} />
+      <Header user={session.user} uniqueId={uniqueId} onSignOut={signOut} />
       <TabBar active={active} enabled={enabled} onChange={setActive} onManage={() => setManageOpen(true)} />
       <main className="app-content">
         <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-6">
@@ -82,6 +107,11 @@ function Shell({ session }: { session: Session }) {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [authNotice, setAuthNotice] = useState<string | undefined>()
+  const [welcomeId, setWelcomeId] = useState<string | null>(null)
+  const handleSessionExpired = useCallback(() => {
+    setAuthNotice("It's been over 10 days — please sign in again.")
+  }, [])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -117,7 +147,23 @@ export default function App() {
 
   return (
     <ToastProvider>
-      {session ? <Shell session={session} /> : <Auth />}
+      <PwaProvider>
+        {session ? (
+          <Shell
+            session={session}
+            onSessionExpired={handleSessionExpired}
+          />
+        ) : (
+          <Auth
+            notice={authNotice}
+            onSignedUp={(id) => {
+              setWelcomeId(id)
+              setAuthNotice(undefined)
+            }}
+          />
+        )}
+        {welcomeId && <WelcomeModal uniqueId={welcomeId} onClose={() => setWelcomeId(null)} />}
+      </PwaProvider>
     </ToastProvider>
   )
 }

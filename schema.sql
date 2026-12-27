@@ -7,6 +7,9 @@ create extension if not exists pgcrypto;
 create table if not exists public.user_preferences (
   user_id uuid primary key references auth.users(id) on delete cascade,
   enabled_tabs text[] not null default '{}',
+  unique_id text unique,
+  unique_id_hash text,
+  last_active_at timestamptz,
   created_at timestamptz not null default now()
 );
 
