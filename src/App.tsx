@@ -5,6 +5,7 @@ import type { TabId } from './types'
 import { ToastProvider } from './components/Toast'
 import { PwaProvider } from './components/PwaProvider'
 import WelcomeModal from './components/WelcomeModal'
+import PlannerLoader from './components/PlannerLoader'
 import { clearActivity, isInactive, recordActivity } from './lib/activity'
 import Auth from './components/Auth'
 import Header from './components/Header'
@@ -17,9 +18,12 @@ import ComputerAnalyzeSection from './sections/ComputerAnalyzeSection'
 import PostsSection from './sections/PostsSection'
 import DebtsSection from './sections/DebtsSection'
 import BackupSection from './sections/BackupSection'
+import VocabularySection from './sections/VocabularySection'
+import WeeklyReviewSection from './sections/WeeklyReviewSection'
+import CredentialsSection from './sections/CredentialsSection'
 import { fmtDateTime } from './lib/utils'
 
-const VALID_TABS: TabId[] = ['tasks', 'goals', 'analyze', 'posts', 'debts', 'backup']
+const VALID_TABS: TabId[] = ['tasks', 'goals', 'analyze', 'posts', 'debts', 'backup', 'vocab', 'review', 'creds']
 
 function Shell({ session, onSessionExpired, prefsKey }: { session: Session; onSessionExpired: () => void; prefsKey: number }) {
   const [active, setActive] = useState<TabId | 'reminders'>('reminders')
@@ -97,6 +101,9 @@ function Shell({ session, onSessionExpired, prefsKey }: { session: Session; onSe
           {active === 'posts' && enabled.includes('posts') && <PostsSection />}
           {active === 'debts' && enabled.includes('debts') && <DebtsSection />}
           {active === 'backup' && enabled.includes('backup') && <BackupSection />}
+          {active === 'vocab' && enabled.includes('vocab') && <VocabularySection />}
+          {active === 'review' && enabled.includes('review') && <WeeklyReviewSection />}
+          {active === 'creds' && enabled.includes('creds') && <CredentialsSection />}
         </div>
       </main>
       <ManageTabsModal open={manageOpen} enabled={enabled} onClose={() => setManageOpen(false)} onSave={saveTabs} />
@@ -110,6 +117,25 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | undefined>()
   const [welcome, setWelcome] = useState<{ id: string; userId: string } | null>(null)
   const [prefsKey, setPrefsKey] = useState(0)
+  const [splashDone, setSplashDone] = useState(false)
+  // 3s minimum only on the first load of a browser tab session.
+  const [minElapsed, setMinElapsed] = useState(
+    () => sessionStorage.getItem('planner_splash_shown') === '1',
+  )
+
+  useEffect(() => {
+    if (minElapsed) return
+    sessionStorage.setItem('planner_splash_shown', '1')
+    const t = setTimeout(() => setMinElapsed(true), 3000)
+    return () => clearTimeout(t)
+  }, [minElapsed])
+
+  // Fade out (~300ms) once auth/data is ready AND the minimum display time has passed.
+  useEffect(() => {
+    if (loading || !minElapsed || splashDone) return
+    const t = setTimeout(() => setSplashDone(true), 300)
+    return () => clearTimeout(t)
+  }, [loading, minElapsed, splashDone])
   const handleSessionExpired = useCallback(() => {
     setAuthNotice("It's been over 10 days — please sign in again.")
   }, [])
@@ -134,14 +160,6 @@ export default function App() {
           <code className="text-accent">VITE_SUPABASE_URL</code> and{' '}
           <code className="text-accent">VITE_SUPABASE_ANON_KEY</code>, then restart the dev server.
         </div>
-      </div>
-    )
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <span className="w-6 h-6 border-2 border-border-strong border-t-primary rounded-full animate-spin" />
       </div>
     )
   }
@@ -171,6 +189,15 @@ export default function App() {
             onSaved={() => setPrefsKey((k) => k + 1)}
             onClose={() => setWelcome(null)}
           />
+        )}
+        {!splashDone && (
+          <div
+            className={`fixed inset-0 z-[200] flex items-center justify-center bg-bg transition-opacity duration-300 ${
+              loading || !minElapsed ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <PlannerLoader />
+          </div>
         )}
       </PwaProvider>
     </ToastProvider>

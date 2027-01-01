@@ -73,8 +73,8 @@ export default function Header({ user, uniqueId, onSignOut }: { user: User; uniq
         r.id,
         r.title || '',
         r.description || '',
-        new Date(r.target_at).toISOString(),
-        r.notified ? 'Done' : 'Pending',
+        r.target_at ? new Date(r.target_at).toISOString() : '',
+        r.notified ? 'Done' : r.target_at ? 'Pending' : 'No date',
         r.created_at,
       ])
       const csv =
@@ -106,17 +106,11 @@ export default function Header({ user, uniqueId, onSignOut }: { user: User; uniq
   return (
     <header className="shrink-0 border-b border-border bg-surface/80 backdrop-blur px-4 sm:px-6 py-3">
       <div className="max-w-[1100px] mx-auto flex items-center gap-3 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-[10px] bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-bold shadow-md shadow-primary/20 shrink-0">
-            LP
-          </div>
-          <div className="min-w-0">
-            <div className="font-semibold leading-tight">LTP Planner</div>
-            <div className="text-[11px] text-muted truncate hidden sm:block">
-              Schedule reminders and get native desktop notifications.
-            </div>
-          </div>
-        </div>
+        <img
+          src="/icons/planner-logo.svg"
+          alt="LTP Planner"
+          className="h-9 w-auto shrink-0"
+        />
 
         <div className="ml-auto flex items-center gap-2 flex-wrap">
           <span className={`hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border ${pm.cls}`}>

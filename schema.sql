@@ -19,10 +19,11 @@ create table if not exists public.reminders (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   title text not null,
   description text,
-  target_at bigint not null,
+  target_at bigint,
   notified boolean not null default false,
   recurrence text not null default 'none' check (recurrence in ('none', 'yearly')),
   priority text not null default 'normal' check (priority in ('low', 'normal', 'high')),
+  sort_order integer,
   created_at timestamptz not null default now()
 );
 create index if not exists reminders_user_target on public.reminders (user_id, target_at);
@@ -54,6 +55,7 @@ create table if not exists public.computer_analyze (
   cpu text,
   battery text,
   ssd text,
+  notes text,
   created_at timestamptz not null default now()
 );
 
@@ -77,6 +79,41 @@ create table if not exists public.debts (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   title text not null,
   done boolean not null default false,
+  amount numeric,
+  duration_value numeric,
+  duration_unit text check (duration_unit in ('months', 'years') or duration_unit is null),
+  created_at timestamptz not null default now()
+);
+
+-- 9. vocabulary ---------------------------------------------------------------
+create table if not exists public.vocabulary (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  phrase text not null,
+  meaning text not null,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+-- 10. weekly_reviews -----------------------------------------------------------
+create table if not exists public.weekly_reviews (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  title text not null default '',
+  description text,
+  created_at timestamptz not null default now()
+);
+
+-- 11. credentials (passwords encrypted client-side before storage) ---------------
+create table if not exists public.credentials (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  service_name text not null,
+  username text,
+  encrypted_password text not null,
+  iv text not null,
+  salt text not null,
+  notes text,
   created_at timestamptz not null default now()
 );
 
@@ -101,6 +138,9 @@ alter table public.computer_analyze enable row level security;
 alter table public.posts enable row level security;
 alter table public.debts enable row level security;
 alter table public.backups enable row level security;
+alter table public.vocabulary enable row level security;
+alter table public.weekly_reviews enable row level security;
+alter table public.credentials enable row level security;
 
 do $$
 declare
@@ -108,7 +148,7 @@ declare
 begin
   foreach t in array array[
     'user_preferences','reminders','tasks','goals',
-    'computer_analyze','posts','debts','backups'
+    'computer_analyze','posts','debts','backups','vocabulary','weekly_reviews','credentials'
   ] loop
     execute format(
       'create policy "owner_select" on public.%I for select to authenticated using (auth.uid() = user_id)', t);

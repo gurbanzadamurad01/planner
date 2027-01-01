@@ -16,6 +16,7 @@ export default function ComputerAnalyzeSection() {
   const [cpu, setCpu] = useState('')
   const [battery, setBattery] = useState('')
   const [ssd, setSsd] = useState('')
+  const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ComputerEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -28,10 +29,10 @@ export default function ComputerAnalyzeSection() {
   }
   useEffect(() => { load() }, [])
 
-  const openNew = () => { setEditing(null); setSn(''); setCpu(''); setBattery(''); setSsd(''); setFormOpen(true) }
+  const openNew = () => { setEditing(null); setSn(''); setCpu(''); setBattery(''); setSsd(''); setNotes(''); setFormOpen(true) }
   const openEdit = (c: ComputerEntry) => {
     setEditing(c)
-    setSn(c.serial_number); setCpu(c.cpu || ''); setBattery(c.battery || ''); setSsd(c.ssd || '')
+    setSn(c.serial_number); setCpu(c.cpu || ''); setBattery(c.battery || ''); setSsd(c.ssd || ''); setNotes(c.notes || '')
     setFormOpen(true)
   }
 
@@ -44,6 +45,7 @@ export default function ComputerAnalyzeSection() {
       cpu: cpu.trim() || null,
       battery: battery.trim() || null,
       ssd: ssd.trim() || null,
+      notes: notes.trim().slice(0, 2000) || null,
     }
     const { error } = editing
       ? await supabase.from('computer_analyze').update(payload).eq('id', editing.id)
@@ -98,6 +100,7 @@ export default function ComputerAnalyzeSection() {
                 <th className="pb-2 pr-3 font-medium">CPU</th>
                 <th className="pb-2 pr-3 font-medium">Battery</th>
                 <th className="pb-2 pr-3 font-medium">SSD</th>
+                <th className="pb-2 pr-3 font-medium">Notes</th>
                 <th className="pb-2 font-medium">Actions</th>
               </tr>
             </thead>
@@ -108,6 +111,7 @@ export default function ComputerAnalyzeSection() {
                   <td className="py-2.5 pr-3 text-muted">{withUnit(c.cpu, '°C')}</td>
                   <td className="py-2.5 pr-3 text-muted">{withUnit(c.battery, '%')}</td>
                   <td className="py-2.5 pr-3 text-muted">{withUnit(c.ssd, '%')}</td>
+                  <td className="py-2.5 pr-3 text-muted max-w-[220px]"><div className="line-clamp-2 whitespace-pre-wrap">{c.notes || '—'}</div></td>
                   <td className="py-2.5">
                     <div className="flex gap-1">
                       <button className={btn} onClick={() => openEdit(c)}>Edit</button>
@@ -137,6 +141,9 @@ export default function ComputerAnalyzeSection() {
               <input className={inputCls} type="number" min={0} max={100} value={ssd} onChange={(e) => setSsd(e.target.value)} placeholder="e.g. 95" />
             </Field>
           </div>
+          <Field label="Notes (optional)">
+            <textarea className={inputCls} rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setFormOpen(false)} className="px-4 py-2 rounded-[10px] border border-border text-muted hover:text-text text-sm">Cancel</button>
             <button type="submit" disabled={saving || !sn.trim()} className="px-4 py-2 rounded-[10px] bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-sm font-medium">

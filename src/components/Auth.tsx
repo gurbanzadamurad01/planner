@@ -114,13 +114,7 @@ export default function Auth({ notice, onSignedUp }: { notice?: string; onSigned
     <div className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="flex items-center gap-3 mb-8 justify-center">
-          <div className="w-11 h-11 rounded-[12px] bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-primary/20">
-            LP
-          </div>
-          <div>
-            <div className="font-semibold text-lg leading-tight">LTP Planner</div>
-            <div className="text-xs text-muted">Schedule reminders and get native desktop notifications.</div>
-          </div>
+          <img src="/icons/planner-logo.svg" alt="LTP Planner" className="h-12 w-auto" />
         </div>
 
         <div className="bg-surface border border-border rounded-[14px] p-6 shadow-2xl">

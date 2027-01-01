@@ -90,9 +90,7 @@ export default function WelcomeModal({
   return (
     <div className="fixed inset-0 z-[96] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="w-full max-w-sm bg-surface border border-border rounded-[14px] shadow-2xl p-6 text-center">
-        <div className="w-12 h-12 mx-auto rounded-[12px] bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-bold text-xl mb-4">
-          LP
-        </div>
+        <img src="/icons/planner-logo.svg" alt="LTP Planner" className="h-10 w-auto mx-auto mb-4" />
         <h2 className="text-lg font-semibold">Your Unique ID</h2>
         <p className="text-sm text-muted mt-1">Save this ID — you'll need it to sign in:</p>
 
